@@ -61,8 +61,8 @@ class RecordingsHandler(BaseHTTPRequestHandler):
 
         # Получаем параметры фильтрации
         filter_date = query_params.get('date', [None])[0]  # YYYY-MM-DD
-        filter_date_from = query_params.get('date_from', [None])[0]  # YYYY-MM-DD
-        filter_date_to = query_params.get('date_to', [None])[0]  # YYYY-MM-DD
+        filter_date_from = query_params.get('date_from', [None])[0]  # YYYY-MM-DD или YYYY-MM-DD_HH-MM
+        filter_date_to = query_params.get('date_to', [None])[0]  # YYYY-MM-DD или YYYY-MM-DD_HH-MM
         filter_stream = query_params.get('stream', [None])[0]  # mystream, mystream2, etc.
 
         current_time = time.time()
@@ -101,11 +101,21 @@ class RecordingsHandler(BaseHTTPRequestHandler):
                         if filter_date and date_str != filter_date:
                             continue
 
-                        # Фильтр по диапазону дат
-                        if filter_date_from and date_str < filter_date_from:
-                            continue
-                        if filter_date_to and date_str > filter_date_to:
-                            continue
+                        # Фильтр по диапазону дат (поддержка YYYY-MM-DD и YYYY-MM-DD_HH-MM)
+                        # Формируем строку даты-времени для сравнения: YYYY-MM-DD_HH-MM
+                        file_datetime = f"{date_str}_{time_str[:5]}".replace(':', '-')  # 2026-03-26_18-53
+                        
+                        if filter_date_from:
+                            # Если фильтр только дата (без времени), добавляем 00-00
+                            from_datetime = filter_date_from if '_' in filter_date_from else f"{filter_date_from}_00-00"
+                            if file_datetime < from_datetime:
+                                continue
+                        
+                        if filter_date_to:
+                            # Если фильтр только дата (без времени), добавляем 23-59
+                            to_datetime = filter_date_to if '_' in filter_date_to else f"{filter_date_to}_23-59"
+                            if file_datetime > to_datetime:
+                                continue
 
                         # Фильтр по потоку
                         if filter_stream and not rel_path.startswith(filter_stream + '/'):
