@@ -158,8 +158,9 @@
 
     <script>
         const API_BASE = 'http://localhost:8081';
+        const API_RECORDINGS = 'http://localhost:8083';
         let credentials = null;
-        
+
         function getCredentials() {
             if (!credentials) {
                 const username = prompt('Введите логин (admin):', 'admin');
@@ -170,33 +171,37 @@
             }
             return credentials;
         }
-        
+
         function getHeaders() {
             const auth = getCredentials();
             return auth ? { 'Authorization': 'Basic ' + auth } : {};
         }
-        
+
         function showStatus(message, type = 'info') {
             const statusDiv = document.getElementById('status');
             statusDiv.textContent = message;
             statusDiv.className = `status ${type}`;
         }
-        
+
+        function formatBytes(bytes) {
+            if (bytes === 0) return '0 B';
+            const k = 1024;
+            const sizes = ['B', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return Math.round(bytes / Math.pow(k, i) * 100) / 100 + ' ' + sizes[i];
+        }
+
         async function loadRecordings() {
             const listEl = document.getElementById('recordingsList');
             const streamFilter = document.getElementById('streamFilter').value;
             const dateFilter = document.getElementById('dateFilter').value;
-            
+
             listEl.innerHTML = '<li class="empty">⏳ Загрузка...</li>';
-            
+
             try {
-                let url = `${API_BASE}/recordings/`;
-                if (streamFilter) {
-                    url += streamFilter + '/';
-                }
-                
-                const response = await fetch(url, { headers: getHeaders() });
-                
+                // Используем новое JSON API
+                const response = await fetch(`${API_RECORDINGS}/`, { headers: getHeaders() });
+
                 if (!response.ok) {
                     if (response.status === 401) {
                         credentials = null;
@@ -207,75 +212,49 @@
                     }
                     throw new Error(`Ошибка доступа: ${response.status}`);
                 }
-                
-                const html = await response.text();
-                
-                // Парсим HTML индекс nginx
-                const links = [];
-                const linkRegex = /<a href="([^"]+\.mp4[^"]*)">([^<]+\.mp4)<\/a>/gi;
-                let match;
-                while ((match = linkRegex.exec(html)) !== null) {
-                    links.push({
-                        href: match[1],
-                        name: match[2]
-                    });
+
+                const data = await response.json();
+                let recordings = data.recordings || [];
+
+                // Фильтр по потоку
+                if (streamFilter) {
+                    recordings = recordings.filter(r => r.rel_path.startsWith(streamFilter + '/'));
                 }
-                
-                if (links.length === 0) {
+
+                // Фильтр по дате
+                if (dateFilter) {
+                    recordings = recordings.filter(r => r.date === dateFilter);
+                }
+
+                if (recordings.length === 0) {
                     listEl.innerHTML = '<li class="empty">📭 Записей не найдено</li>';
                     showStatus('Записей нет', 'info');
                     return;
                 }
-                
+
                 listEl.innerHTML = '';
-                showStatus(`✅ Найдено записей: ${links.length}`, 'ok');
-                
-                links.forEach(link => {
-                    const filename = link.name;
-                    const href = link.href;
-                    
-                    // Формируем полный URL
-                    let fullPath;
-                    if (streamFilter) {
-                        fullPath = `${streamFilter}/${href}`;
-                    } else {
-                        // Если нет фильтра, нужно определить путь
-                        fullPath = href;
-                    }
-                    const url = `${API_BASE}/recordings/${fullPath}`;
-                    
-                    // Извлекаем дату из имени файла
-                    const dateMatch = filename.match(/(\d{4}-\d{2}-\d{2})_(\d{2}-\d{2}-\d{2})/);
-                    const dateStr = dateMatch ? `${dateMatch[1]} ${dateMatch[2]}` : 'Неизвестно';
-                    
-                    // Фильтр по дате
-                    if (dateFilter && dateMatch) {
-                        const fileDate = dateMatch[1];
-                        if (fileDate !== dateFilter) {
-                            return;
-                        }
-                    }
-                    
+                showStatus(`✅ Найдено записей: ${recordings.length}`, 'ok');
+
+                recordings.forEach(rec => {
+                    const url = `${API_BASE}/recordings/${rec.rel_path}`;
+                    const sizeStr = formatBytes(rec.size);
+                    const ageMin = Math.floor(rec.age / 60);
+
                     const li = document.createElement('li');
                     li.className = 'recording-item';
                     li.innerHTML = `
                         <div class="recording-info">
-                            <div class="recording-name">📹 ${filename}</div>
-                            <div class="recording-meta">📅 ${dateStr}</div>
+                            <div class="recording-name">📹 ${rec.name}</div>
+                            <div class="recording-meta">📅 ${rec.date} ${rec.time} | 💾 ${sizeStr} | ⏱️ ${ageMin} мин. назад</div>
                         </div>
                         <div class="recording-actions">
-                            <button onclick="playRecording('${url}', '${filename.replace(/'/g, "\\'")}')">▶️ Смотреть</button>
+                            <button onclick="playRecording('${url}', '${rec.name.replace(/'/g, "\\'")}')">▶️ Смотреть</button>
                             <a class="button" href="${url}" download>⬇️ Скачать</a>
                         </div>
                     `;
                     listEl.appendChild(li);
                 });
-                
-                if (listEl.children.length === 0) {
-                    listEl.innerHTML = '<li class="empty">📭 Записей не найдено по выбранным фильтрам</li>';
-                    showStatus('Нет записей по фильтрам', 'info');
-                }
-                
+
             } catch (e) {
                 listEl.innerHTML = `<li class="empty">❌ Ошибка: ${e.message}</li>`;
                 showStatus(`Ошибка загрузки: ${e.message}`, 'error');
