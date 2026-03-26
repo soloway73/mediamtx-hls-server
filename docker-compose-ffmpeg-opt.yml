@@ -1,0 +1,105 @@
+# Оптимизированная конфигурация ffmpeg для камеры
+# Снижение нагрузки на CPU с 170% до ~50-80%
+services:
+  ffmpeg-camera:
+    image: jrottenberg/ffmpeg:7-alpine
+    container_name: ffmpeg-camera
+    restart: unless-stopped
+    network_mode: "host"
+    # Даём ffmpeg больше ресурсов CPU для транскодирования
+    cpus: "2.0"
+    command: >
+      -re
+      -fflags +genpts
+      -probesize 1024
+      -analyzeduration 500000
+      -rtsp_transport tcp
+      -i rtsp://admin:Prostoi1parol@192.168.3.246:10554/tcp/av0_0
+      -c:v copy
+      -an
+      -f rtsp
+      -rtsp_transport tcp
+      -pkt_size 1300
+      rtsp://127.0.0.1:8554/mystream
+    depends_on:
+      - mediamtx
+    healthcheck:
+      test: ["CMD", "pgrep", "-f", "ffmpeg"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+  # Запись потока mystream через ffmpeg
+  ffmpeg-record:
+    image: jrottenberg/ffmpeg:7-alpine
+    container_name: ffmpeg-record
+    restart: unless-stopped
+    network_mode: "host"
+    user: "1000:1001"
+    volumes:
+      - /mnt/video_storage/recordings:/recordings
+    command: >
+      -rtsp_transport tcp
+      -i rtsp://127.0.0.1:8554/mystream
+      -c:v copy
+      -an
+      -f segment
+      -segment_time 300
+      -segment_format mp4
+      -segment_time_delta 1
+      -reset_timestamps 1
+      -strftime 1
+      /recordings/mystream/%Y-%m-%d_%H-%M-%S.mp4
+    depends_on:
+      - mediamtx
+    healthcheck:
+      test: ["CMD", "pgrep", "-f", "ffmpeg"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+  # Тестовый поток - ОТКЛЮЧЕН (экономия ~50% CPU)
+  # Закомментирован для экономии ресурсов
+  # ffmpeg-test:
+  #   image: linuxserver/ffmpeg:latest
+  #   container_name: ffmpeg-test
+  #   restart: unless-stopped
+  #   network_mode: "host"
+  #   entrypoint: /bin/bash
+  #   command:
+  #     - -c
+  #     - |
+  #       while true; do
+  #         ffmpeg -re -f lavfi -i 'testsrc=size=640x480:rate=30' \
+  #           -f lavfi -i 'sine=frequency=440:sample_rate=48000' \
+  #           -c:v libx264 -preset ultrafast -tune zerolatency -g 60 -bf 0 \
+  #           -c:a aac -b:a 128k -f rtsp -rtsp_transport tcp \
+  #           rtsp://127.0.0.1:8554/test
+  #         sleep 2
+  #       done
+  #   depends_on:
+  #     - mediamtx
+
+  mediamtx:
+    image: bluenviron/mediamtx:latest
+    container_name: mediamtx
+    restart: unless-stopped
+    network_mode: host
+    user: "1000:1001"
+    environment:
+      - TZ=Europe/Samara
+    volumes:
+      - ./mediamtx.yml:/mediamtx.yml:ro
+      - /mnt/video_storage/recordings:/recordings
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp

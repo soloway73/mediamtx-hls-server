@@ -1,0 +1,17 @@
+[Unit]
+Description=FFmpeg Watchdog for MediaMTX
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=simple
+User=ilyas
+WorkingDirectory=/home/ilyas/nginx-proxy-manager/server
+ExecStart=/home/ilyas/nginx-proxy-manager/server/ffmpeg-watchdog.sh
+Restart=always
+RestartSec=10
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

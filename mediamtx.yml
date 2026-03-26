@@ -1,0 +1,61 @@
+# MediaMTX Configuration File
+# Документация: https://github.com/bluenviron/mediamtx
+
+# Общие настройки
+logLevel: info
+logDestinations: [stdout]
+
+# API
+api: yes
+apiAddress: :9997
+
+# Отключаем авторизацию для HLS/RTSP
+# API защищается через nginx basic auth
+authMethod: internal
+authInternalUsers:
+  - user: any
+    pass:
+    ips: []
+    permissions:
+      - action: publish
+        path:
+      - action: read
+        path:
+      - action: playback
+        path:
+      - action: api
+        path:
+
+# Настройки HLS
+hls: yes
+hlsAddress: :8890
+hlsEncryption: no
+# LL-HLS требует минимум 7 сегментов
+hlsSegmentCount: 7
+hlsSegmentDuration: 2s
+
+# Настройки записи — ОТКЛЮЧЕНЫ для стабильности HLS
+# Запись будет настроена отдельно через ffmpeg
+pathDefaults:
+  record: no
+  recordPath: /recordings/%path/%Y-%m-%d_%H-%M-%S
+  recordFormat: fmp4
+  recordSegmentDuration: 60m
+  recordPartDuration: 1s
+  recordDeleteAfter: 7d
+
+# RTSP
+rtsp: yes
+rtspAddress: :8554
+
+# Пути
+paths:
+  # Основной поток - HLS для браузера (запись отключена для стабильности)
+  mystream:
+    source: publisher
+    record: no
+
+  # Вторая камера — ОТКЛЮЧЕНА (камера не установлена)
+  mystream2:
+    source: publisher
+    record: no

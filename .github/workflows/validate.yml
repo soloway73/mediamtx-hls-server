@@ -1,0 +1,70 @@
+name: Docker Compose Validation
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - uses: actions/checkout@v4
+    
+    - name: Validate docker-compose.yml
+      run: |
+        docker compose config -q
+      working-directory: ./
+      
+    - name: Validate docker-compose-ffmpeg.yml
+      run: |
+        docker compose -f docker-compose-ffmpeg.yml config -q
+      working-directory: ./
+      
+    - name: Validate docker-compose-ffmpeg-opt.yml
+      run: |
+        docker compose -f docker-compose-ffmpeg-opt.yml config -q
+      working-directory: ./
+      
+    - name: Validate docker-compose-ffmpeg-noaudio.yml
+      run: |
+        docker compose -f docker-compose-ffmpeg-noaudio.yml config -q
+      working-directory: ./
+      
+    - name: Validate dvor-server docker-compose.yml
+      run: |
+        docker compose config -q
+      working-directory: ./dvor-server
+
+  security-scan:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - uses: actions/checkout@v4
+    
+    - name: Check for sensitive files
+      run: |
+        # Проверка на наличие чувствительных файлов
+        if [ -f ".env" ]; then
+          echo "::error::Файл .env не должен быть в репозитории!"
+          exit 1
+        fi
+        
+        if [ -f ".htpasswd" ]; then
+          echo "::error::Файл .htpasswd не должен быть в репозитории!"
+          exit 1
+        fi
+        
+        echo "✓ Чувствительные файлы не найдены"
+        
+    - name: Check for hardcoded credentials
+      run: |
+        # Поиск потенциальных паролей в конфигах
+        if grep -r "rtsp://.*:.*@" --include="*.yml" --include="*.yaml" . | grep -v "YOUR_" ; then
+          echo "::error::Найдены потенциальные пароли в конфигурационных файлах!"
+          exit 1
+        fi
+        
+        echo "✓ Пароли не найдены"

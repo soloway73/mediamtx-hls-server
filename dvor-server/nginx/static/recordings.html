@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DVOR - Записи потоков</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background: #1a1a2e;
+            color: #eee;
+        }
+        h1 { color: #00d9ff; }
+        .container {
+            background: #16213e;
+            padding: 20px;
+            border-radius: 10px;
+            margin: 20px 0;
+        }
+        .recordings-list {
+            list-style: none;
+            padding: 0;
+        }
+        .recording-item {
+            background: #0d1117;
+            padding: 15px;
+            margin: 10px 0;
+            border-radius: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .recording-info {
+            flex: 1;
+            min-width: 200px;
+        }
+        .recording-name {
+            font-weight: bold;
+            color: #00d9ff;
+            margin-bottom: 5px;
+            word-break: break-all;
+        }
+        .recording-meta {
+            font-size: 12px;
+            color: #8b949e;
+        }
+        .recording-actions {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        button, a.button {
+            background: #00d9ff;
+            color: #000;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 5px;
+            cursor: pointer;
+            text-decoration: none;
+            font-weight: bold;
+            display: inline-block;
+        }
+        button:hover, a.button:hover {
+            background: #00b8d4;
+        }
+        button.delete {
+            background: #da3633;
+            color: #fff;
+        }
+        button.delete:hover {
+            background: #b62324;
+        }
+        .empty {
+            text-align: center;
+            padding: 40px;
+            color: #8b949e;
+        }
+        .filters {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+        select, input {
+            padding: 8px;
+            border-radius: 5px;
+            border: 1px solid #444;
+            background: #16213e;
+            color: #eee;
+        }
+        .status {
+            padding: 10px;
+            border-radius: 5px;
+            margin: 10px 0;
+        }
+        .status.ok { background: #0f5132; }
+        .status.error { background: #842029; }
+        .status.info { background: #0d4672; }
+        video {
+            width: 100%;
+            max-width: 800px;
+            border-radius: 8px;
+            background: #000;
+            margin: 10px 0;
+        }
+        .player-section {
+            display: none;
+        }
+        .player-section.active {
+            display: block;
+        }
+        .back-btn {
+            background: #238636;
+            margin-right: 10px;
+        }
+        .refresh-btn {
+            background: #1f6feb;
+        }
+    </style>
+</head>
+<body>
+    <h1>📼 Записи потоков</h1>
+    
+    <div class="container">
+        <div class="filters">
+            <label>Поток: 
+                <select id="streamFilter" onchange="loadRecordings()">
+                    <option value="">Все потоки</option>
+                    <option value="stream">stream (камера)</option>
+                    <option value="react-stream">react-stream</option>
+                </select>
+            </label>
+            <label>Дата: 
+                <input type="date" id="dateFilter" onchange="loadRecordings()">
+            </label>
+            <button class="refresh-btn" onclick="loadRecordings()">🔄 Обновить</button>
+        </div>
+        
+        <div id="status"></div>
+        
+        <ul class="recordings-list" id="recordingsList">
+            <li class="empty">Загрузка...</li>
+        </ul>
+    </div>
+    
+    <div class="container player-section" id="playerSection">
+        <button class="back-btn" onclick="closePlayer()">← Назад к записям</button>
+        <h2 id="playerTitle">Просмотр записи</h2>
+        <video id="videoPlayer" controls autoplay></video>
+        <div id="playerInfo" class="recording-meta" style="margin-top: 10px;"></div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:8081';
+        let credentials = null;
+        
+        function getCredentials() {
+            if (!credentials) {
+                const username = prompt('Введите логин (admin):', 'admin');
+                const password = prompt('Введите пароль (admin123):', 'admin123');
+                if (username && password) {
+                    credentials = btoa(`${username}:${password}`);
+                }
+            }
+            return credentials;
+        }
+        
+        function getHeaders() {
+            const auth = getCredentials();
+            return auth ? { 'Authorization': 'Basic ' + auth } : {};
+        }
+        
+        function showStatus(message, type = 'info') {
+            const statusDiv = document.getElementById('status');
+            statusDiv.textContent = message;
+            statusDiv.className = `status ${type}`;
+        }
+        
+        async function loadRecordings() {
+            const listEl = document.getElementById('recordingsList');
+            const streamFilter = document.getElementById('streamFilter').value;
+            const dateFilter = document.getElementById('dateFilter').value;
+            
+            listEl.innerHTML = '<li class="empty">⏳ Загрузка...</li>';
+            
+            try {
+                let url = `${API_BASE}/recordings/`;
+                if (streamFilter) {
+                    url += streamFilter + '/';
+                }
+                
+                const response = await fetch(url, { headers: getHeaders() });
+                
+                if (!response.ok) {
+                    if (response.status === 401) {
+                        credentials = null;
+                        getCredentials();
+                        if (credentials) {
+                            return loadRecordings();
+                        }
+                    }
+                    throw new Error(`Ошибка доступа: ${response.status}`);
+                }
+                
+                const html = await response.text();
+                
+                // Парсим HTML индекс nginx
+                const links = [];
+                const linkRegex = /<a href="([^"]+\.mp4[^"]*)">([^<]+\.mp4)<\/a>/gi;
+                let match;
+                while ((match = linkRegex.exec(html)) !== null) {
+                    links.push({
+                        href: match[1],
+                        name: match[2]
+                    });
+                }
+                
+                if (links.length === 0) {
+                    listEl.innerHTML = '<li class="empty">📭 Записей не найдено</li>';
+                    showStatus('Записей нет', 'info');
+                    return;
+                }
+                
+                listEl.innerHTML = '';
+                showStatus(`✅ Найдено записей: ${links.length}`, 'ok');
+                
+                links.forEach(link => {
+                    const filename = link.name;
+                    const href = link.href;
+                    
+                    // Формируем полный URL
+                    let fullPath;
+                    if (streamFilter) {
+                        fullPath = `${streamFilter}/${href}`;
+                    } else {
+                        // Если нет фильтра, нужно определить путь
+                        fullPath = href;
+                    }
+                    const url = `${API_BASE}/recordings/${fullPath}`;
+                    
+                    // Извлекаем дату из имени файла
+                    const dateMatch = filename.match(/(\d{4}-\d{2}-\d{2})_(\d{2}-\d{2}-\d{2})/);
+                    const dateStr = dateMatch ? `${dateMatch[1]} ${dateMatch[2]}` : 'Неизвестно';
+                    
+                    // Фильтр по дате
+                    if (dateFilter && dateMatch) {
+                        const fileDate = dateMatch[1];
+                        if (fileDate !== dateFilter) {
+                            return;
+                        }
+                    }
+                    
+                    const li = document.createElement('li');
+                    li.className = 'recording-item';
+                    li.innerHTML = `
+                        <div class="recording-info">
+                            <div class="recording-name">📹 ${filename}</div>
+                            <div class="recording-meta">📅 ${dateStr}</div>
+                        </div>
+                        <div class="recording-actions">
+                            <button onclick="playRecording('${url}', '${filename.replace(/'/g, "\\'")}')">▶️ Смотреть</button>
+                            <a class="button" href="${url}" download>⬇️ Скачать</a>
+                        </div>
+                    `;
+                    listEl.appendChild(li);
+                });
+                
+                if (listEl.children.length === 0) {
+                    listEl.innerHTML = '<li class="empty">📭 Записей не найдено по выбранным фильтрам</li>';
+                    showStatus('Нет записей по фильтрам', 'info');
+                }
+                
+            } catch (e) {
+                listEl.innerHTML = `<li class="empty">❌ Ошибка: ${e.message}</li>`;
+                showStatus(`Ошибка загрузки: ${e.message}`, 'error');
+                console.error('Load recordings error:', e);
+            }
+        }
+        
+        function playRecording(url, filename) {
+            const playerSection = document.getElementById('playerSection');
+            const videoPlayer = document.getElementById('videoPlayer');
+            const playerTitle = document.getElementById('playerTitle');
+            const playerInfo = document.getElementById('playerInfo');
+            
+            playerSection.classList.add('active');
+            playerTitle.textContent = filename;
+            playerInfo.textContent = `URL: ${url}`;
+            videoPlayer.src = url;
+            videoPlayer.play();
+            
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+        
+        function closePlayer() {
+            const playerSection = document.getElementById('playerSection');
+            const videoPlayer = document.getElementById('videoPlayer');
+            
+            videoPlayer.pause();
+            videoPlayer.src = '';
+            playerSection.classList.remove('active');
+        }
+        
+        // Автозагрузка при старте
+        window.addEventListener('load', () => {
+            // Не запрашиваем credentials сразу, только при первом действии
+            showStatus('Нажмите "Обновить" для загрузки записей', 'info');
+            document.getElementById('recordingsList').innerHTML = '<li class="empty">👇 Нажмите "Обновить"</li>';
+        });
+    </script>
+</body>
+</html>

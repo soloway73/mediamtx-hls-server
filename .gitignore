@@ -1,0 +1,79 @@
+# --- Чувствительные данные ---
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+*.crt
+.htpasswd
+.htpasswd-*
+
+# --- Qwen Code ---
+.qwen/
+
+# --- Записи и медиа ---
+recordings/
+*.mp4
+*.ts
+*.m3u8
+*.m4s
+/recordings/
+dvor-server/recordings/
+
+# --- Логи ---
+*.log
+logs/
+
+# --- Временные файлы ---
+tmp/
+temp/
+*.tmp
+*.bak
+*.swp
+*~
+
+# --- IDE и редакторы ---
+.idea/
+.vscode/
+*.sublime-*
+
+# --- ОС ---
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# --- Docker ---
+docker-compose.override.yml
+docker-compose.*.local.yml
+
+# --- Node.js (если будет фронтенд) ---
+node_modules/
+npm-debug.log
+yarn-error.log
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+env/
+ENV/
+.pytest_cache/
+
+# --- Тестовые файлы ---
+test-*.mp4
+test-*.ts
+
+# --- Бэкапы конфигов ---
+*.yml.bak
+*.conf.bak
+*.config.bak
+
+# --- Логи nginx ---
+/var/log/nginx/
+
+# --- Публичные IP и домены (для безопасности) ---
+# Примечание: реальные IP и домены должны быть заменены на плейсхолдеры
+# в конфигурационных файлах перед публикацией

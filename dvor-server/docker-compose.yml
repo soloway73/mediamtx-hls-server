@@ -1,0 +1,51 @@
+services:
+  # MediaMTX - сервер для приёма RTSP и отдачи HLS
+  mediamtx:
+    image: bluenviron/mediamtx:latest
+    container_name: dvor-mediamtx
+    restart: unless-stopped
+    ports:
+      - "8555:8554"    # RTSP
+      - "8888:8888"    # HLS
+      - "9998:9997"    # API
+      - "1936:1935"    # RTMP
+    environment:
+      # Включаем API
+      - MTX_API=yes
+    volumes:
+      - ./mediamtx.yml:/mediamtx.yml:ro
+      # ЗАМЕНИТЕ путь на ваш путь к хранилищу
+      - /path/to/your/recordings-dvor:/recordings
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp
+    networks:
+      - dvor-network
+
+  # Nginx с авторизацией для доступа к HLS потокам
+  nginx:
+    image: nginx:alpine
+    container_name: dvor-nginx
+    restart: unless-stopped
+    ports:
+      - "8081:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/.htpasswd:/etc/nginx/.htpasswd:ro
+      - ./recordings:/var/www/recordings:ro
+      - ./nginx/static:/var/www/static:ro
+    depends_on:
+      - mediamtx
+    networks:
+      - dvor-network
+
+networks:
+  dvor-network:
+    driver: bridge

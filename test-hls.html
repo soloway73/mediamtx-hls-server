@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Тест HLS потока MediaMTX</title>
+    <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 20px;
+            background: #1a1a1a;
+            color: white;
+        }
+        h1 { text-align: center; }
+        .video-container {
+            position: relative;
+            padding-bottom: 56.25%;
+            height: 0;
+            background: #000;
+            margin: 20px 0;
+        }
+        .video-container video {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+        }
+        .status {
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 5px;
+        }
+        .status.ok { background: #2e7d32; }
+        .status.error { background: #c62828; }
+        .status.warn { background: #f57c00; }
+        .info {
+            background: #333;
+            padding: 15px;
+            border-radius: 5px;
+            margin-top: 20px;
+        }
+        code {
+            background: #444;
+            padding: 2px 6px;
+            border-radius: 3px;
+        }
+    </style>
+</head>
+<body>
+    <h1>📺 Тест HLS потока MediaMTX</h1>
+    
+    <div class="video-container">
+        <video id="video" controls autoplay muted></video>
+    </div>
+    
+    <div id="status" class="status warn">Ожидание загрузки...</div>
+    
+    <div class="info">
+        <h3>Информация о потоке:</h3>
+        <p><strong>Поток:</strong> <code>test</code></p>
+        <p><strong>HLS URL:</strong> <code id="hls-url"></code></p>
+        <p><strong>Статус:</strong> <code id="player-status">Неизвестно</code></p>
+        <p><strong>Поддержка HLS.js:</strong> <code id="hls-support">Проверка...</code></p>
+    </div>
+
+    <script>
+        const video = document.getElementById('video');
+        const statusEl = document.getElementById('status');
+        const hlsUrl = 'http://' + window.location.hostname + ':8889/test/index.m3u8';
+        
+        document.getElementById('hls-url').textContent = hlsUrl;
+        document.getElementById('hls-support').textContent = Hls.isSupported() ? '✅ Да' : '❌ Нет';
+        
+        function setStatus(msg, type) {
+            statusEl.textContent = msg;
+            statusEl.className = 'status ' + type;
+        }
+        
+        if (Hls.isSupported()) {
+            const hls = new Hls({
+                debug: false,
+                enableWorker: true,
+                lowLatencyMode: true,
+                backBufferLength: 90
+            });
+            
+            hls.loadSource(hlsUrl);
+            hls.attachMedia(video);
+            
+            hls.on(Hls.Events.MANIFEST_PARSED, function() {
+                setStatus('✅ Поток загружен! Воспроизведение...', 'ok');
+                document.getElementById('player-status').textContent = 'Воспроизведение';
+                video.play().catch(e => console.log('Autoplay blocked:', e));
+            });
+            
+            hls.on(Hls.Events.ERROR, function(event, data) {
+                if (data.fatal) {
+                    setStatus('❌ Ошибка: ' + data.type, 'error');
+                    document.getElementById('player-status').textContent = 'Ошибка: ' + data.type;
+                } else {
+                    setStatus('⚠️ Предупреждение: ' + data.type, 'warn');
+                }
+            });
+            
+            hls.on(Hls.Events.FRAG_LOADED, function() {
+                setStatus('✅ Поток воспроизводится', 'ok');
+                document.getElementById('player-status').textContent = 'Воспроизведение';
+            });
+        } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+            // Native HLS support (Safari)
+            video.src = hlsUrl;
+            video.addEventListener('loadedmetadata', function() {
+                setStatus('✅ Поток загружен (native HLS)!', 'ok');
+                document.getElementById('player-status').textContent = 'Воспроизведение (native)';
+                video.play();
+            });
+            video.addEventListener('error', function() {
+                setStatus('❌ Ошибка воспроизведения', 'error');
+                document.getElementById('player-status').textContent = 'Ошибка';
+            });
+        } else {
+            setStatus('❌ HLS не поддерживается этим браузером', 'error');
+            document.getElementById('player-status').textContent = 'Не поддерживается';
+        }
+        
+        // Проверка доступности потока
+        fetch(hlsUrl)
+            .then(r => {
+                if (!r.ok) throw new Error('HTTP ' + r.status);
+                return r.text();
+            })
+            .then(text => {
+                console.log('HLS Playlist:', text.substring(0, 500));
+            })
+            .catch(e => {
+                console.error('HLS fetch error:', e);
+            });
+    </script>
+</body>
+</html>

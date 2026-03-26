@@ -1,0 +1,45 @@
+# MediaMTX Configuration for DVOR
+
+api: yes
+apiAddress: :9997
+
+# Авторизация пользователей (временно отключена для тестирования)
+authMethod: internal
+authInternalUsers:
+  - user: any
+    pass:
+    ips: []
+    permissions:
+      - action: publish
+        path:
+      - action: read
+        path:
+      - action: playback
+        path:
+      - action: api
+        path:
+
+# Настройки HLS
+hls: yes
+hlsAddress: :8888
+hlsEncryption: no
+
+# Настройки записи
+pathDefaults:
+  record: yes
+  # ЗАМЕНИТЕ путь на ваш путь к хранилищу
+  recordPath: /path/to/your/recordings-dvor/%path/%Y-%m-%d_%H-%M-%S
+  recordFormat: fmp4
+  recordSegmentDuration: 5m
+  recordDeleteAfter: 7d
+  recordPartDuration: 1s
+
+paths:
+  stream:
+    # ЗАМЕНИТЕ на вашу RTSP камеру
+    # Пример: rtsp://username:password@ip:port/path
+    source: rtsp://admin:YOUR_CAMERA_PASSWORD@YOUR_CAMERA_IP:10554/tcp/av0_0
+    sourceOnDemand: no
+    rtspTransport: tcp
+  react-stream:
+    source: publisher

@@ -1,0 +1,26 @@
+services:
+  mediamtx:
+    image: bluenviron/mediamtx:latest
+    container_name: mediamtx
+    restart: unless-stopped
+    network_mode: host
+    user: "1000:1001"  # ilyas:videostorage
+    environment:
+      # Часовой пояс GMT+4 (Самара/Ульяновск)
+      - TZ=Europe/Samara
+    volumes:
+      # Монтирование конфигурации (обязательно!)
+      - ./mediamtx.yml:/mediamtx.yml:ro
+      # Записи потоков на новый SSD
+      - /mnt/video_storage/recordings:/recordings
+    extra_hosts:
+      # Доступ к хост-машине (если камера в сети хоста)
+      - "host.docker.internal:host-gateway"
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp
