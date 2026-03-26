@@ -140,8 +140,8 @@ GET /api/recordings
 | `sort` | string | "date" | Поле сортировки: `date`, `name`, `size` |
 | `order` | string | "desc" | Порядок: `asc`, `desc` |
 | `date` | string | null | Фильтр по дате: `YYYY-MM-DD` |
-| `date_from` | string | null | Начальная дата диапазона: `YYYY-MM-DD` |
-| `date_to` | string | null | Конечная дата диапазона: `YYYY-MM-DD` |
+| `date_from` | string | null | Начальная дата диапазона: `YYYY-MM-DD` или `YYYY-MM-DD_HH-MM` |
+| `date_to` | string | null | Конечная дата диапазона: `YYYY-MM-DD` или `YYYY-MM-DD_HH-MM` |
 | `stream` | string | null | Фильтр по потоку: `mystream`, `mystream2` |
 
 **Примеры:**
@@ -153,6 +153,11 @@ fetch('https://api.solowaystudio.ru/api/recordings?page=1&per_page=20', {
 
 // Записи за период (25-26 марта)
 fetch('https://api.solowaystudio.ru/api/recordings?date_from=2026-03-25&date_to=2026-03-26', {
+  headers: { 'Authorization': 'Basic ' + btoa('admin:ranetki328') }
+});
+
+// Записи за период с временем (с 18:00 до 18:30)
+fetch('https://api.solowaystudio.ru/api/recordings?date_from=2026-03-26_18-00&date_to=2026-03-26_18-30', {
   headers: { 'Authorization': 'Basic ' + btoa('admin:ranetki328') }
 });
 
