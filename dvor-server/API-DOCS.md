@@ -124,6 +124,31 @@ healthy
 
 ## Записи (Recordings API)
 
+### Получить список потоков
+
+**Запрос:**
+```
+GET /api/recordings/streams
+```
+
+**Ответ:**
+```json
+{
+  "streams": ["mystream", "mystream2", "test"]
+}
+```
+
+**Пример:**
+```typescript
+fetch('https://api.solowaystudio.ru/api/recordings/streams', {
+  headers: { 'Authorization': 'Basic ' + btoa('admin:ranetki328') }
+})
+  .then(res => res.json())
+  .then(data => console.log(data.streams)); // ["mystream", "mystream2", "test"]
+```
+
+---
+
 ### Получить список записей с пагинацией
 
 **Запрос:**
