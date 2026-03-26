@@ -157,8 +157,9 @@
     </div>
 
     <script>
-        const API_BASE = 'http://localhost:8081';
-        const API_RECORDINGS = 'http://localhost:8083';
+        // Используем относительные URL для работы с любого домена/компьютера
+        const API_BASE = '';  // Записи доступны через nginx на том же домене
+        const API_RECORDINGS = '/api/recordings';  // API через nginx (порт 8080)
         let credentials = null;
 
         function getCredentials() {
@@ -236,7 +237,8 @@
                 showStatus(`✅ Найдено записей: ${recordings.length}`, 'ok');
 
                 recordings.forEach(rec => {
-                    const url = `${API_BASE}/recordings/${rec.rel_path}`;
+                    // Записи доступны через nginx на /recordings/
+                    const url = `/recordings/${rec.rel_path}`;
                     const sizeStr = formatBytes(rec.size);
                     const ageMin = Math.floor(rec.age / 60);
 
