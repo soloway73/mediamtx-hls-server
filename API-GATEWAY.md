@@ -200,24 +200,63 @@ Access-Control-Allow-Headers: Range, Authorization
 
 ### Основной сервер записей
 
-#### Список записей (API)
+#### Список записей (API с пагинацией)
 
 ```http
 GET /api/recordings
 ```
 
+**Параметры запроса:**
+
+| Параметр | Тип | По умолчанию | Описание |
+|----------|-----|--------------|----------|
+| `page` | integer | 1 | Номер страницы |
+| `per_page` | integer | 50 | Записей на странице (макс. 100) |
+| `sort` | string | "date" | Поле сортировки: `date`, `name`, `size` |
+| `order` | string | "desc" | Порядок: `asc`, `desc` |
+| `date` | string | null | Фильтр по дате: `YYYY-MM-DD` |
+| `date_from` | string | null | Начальная дата диапазона |
+| `date_to` | string | null | Конечная дата диапазона |
+| `stream` | string | null | Фильтр по потоку |
+
+**Пример запроса:**
+```bash
+# Записи за 26 марта, страница 1, 20 записей
+curl -u admin:password "https://api.yourdomain.com/api/recordings?page=1&per_page=20&date=2026-03-26"
+
+# Записи за период с фильтром по потоку
+curl -u admin:password "https://api.yourdomain.com/api/recordings?date_from=2026-03-25&date_to=2026-03-26&stream=mystream"
+```
+
 **Ответ:**
 ```json
 {
-  "items": [
+  "data": [
     {
-      "name": "mystream/2024-01-15_10-30-00.mp4",
-      "size": 12345678,
-      "modified": "2024-01-15T10:35:00Z"
+      "name": "2026-03-26_18-53-35.mp4",
+      "rel_path": "mystream/2026-03-26_18-53-35.mp4",
+      "size": 22401910,
+      "date": "2026-03-26",
+      "time": "18:53:35"
     }
-  ]
+  ],
+  "pagination": {
+    "page": 1,
+    "per_page": 20,
+    "total_items": 460,
+    "total_pages": 23,
+    "has_next": true,
+    "has_prev": false
+  },
+  "filters": {
+    "date_from": "2026-03-25",
+    "date_to": "2026-03-26",
+    "stream": "mystream"
+  }
 }
 ```
+
+> ⚠️ **Важно:** API автоматически исключает файлы моложе 2 минут (незавершённая запись).
 
 #### Просмотр директории записей
 
