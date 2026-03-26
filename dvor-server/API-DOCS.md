@@ -122,6 +122,151 @@ healthy
 
 ---
 
+## Записи (Recordings API)
+
+### Получить список потоков
+
+**Запрос:**
+```
+GET /api/recordings/streams
+```
+
+**Ответ:**
+```json
+{
+  "streams": ["mystream", "mystream2", "test"]
+}
+```
+
+**Пример:**
+```typescript
+fetch('https://api.solowaystudio.ru/api/recordings/streams', {
+  headers: { 'Authorization': 'Basic ' + btoa('admin:ranetki328') }
+})
+  .then(res => res.json())
+  .then(data => console.log(data.streams)); // ["mystream", "mystream2", "test"]
+```
+
+---
+
+### Получить список записей с пагинацией
+
+**Запрос:**
+```
+GET /api/recordings
+```
+
+**Параметры запроса:**
+
+| Параметр | Тип | По умолчанию | Описание |
+|----------|-----|--------------|----------|
+| `page` | integer | 1 | Номер страницы |
+| `per_page` | integer | 50 | Записей на странице (макс. 100) |
+| `sort` | string | "date" | Поле сортировки: `date`, `name`, `size` |
+| `order` | string | "desc" | Порядок: `asc`, `desc` |
+| `date` | string | null | Фильтр по дате: `YYYY-MM-DD` |
+| `date_from` | string | null | Начальная дата диапазона: `YYYY-MM-DD` или `YYYY-MM-DD_HH-MM` |
+| `date_to` | string | null | Конечная дата диапазона: `YYYY-MM-DD` или `YYYY-MM-DD_HH-MM` |
+| `stream` | string | null | Фильтр по потоку: `mystream`, `mystream2` |
+
+**Примеры:**
+```typescript
+// Первая страница, 20 записей
+fetch('https://api.solowaystudio.ru/api/recordings?page=1&per_page=20', {
+  headers: { 'Authorization': 'Basic ' + btoa('admin:ranetki328') }
+});
+
+// Записи за период (25-26 марта)
+fetch('https://api.solowaystudio.ru/api/recordings?date_from=2026-03-25&date_to=2026-03-26', {
+  headers: { 'Authorization': 'Basic ' + btoa('admin:ranetki328') }
+});
+
+// Записи за период с временем (с 18:00 до 18:30)
+fetch('https://api.solowaystudio.ru/api/recordings?date_from=2026-03-26_18-00&date_to=2026-03-26_18-30', {
+  headers: { 'Authorization': 'Basic ' + btoa('admin:ranetki328') }
+});
+
+// Фильтр по потоку + сортировка по размеру
+fetch('https://api.solowaystudio.ru/api/recordings?stream=mystream&sort=size&order=asc', {
+  headers: { 'Authorization': 'Basic ' + btoa('admin:ranetki328') }
+});
+```
+
+**Ответ:**
+```json
+{
+  "data": [
+    {
+      "name": "2026-03-26_18-53-35.mp4",
+      "path": "/recordings/mystream/2026-03-26_18-53-35.mp4",
+      "rel_path": "mystream/2026-03-26_18-53-35.mp4",
+      "size": 22401910,
+      "date": "2026-03-26",
+      "time": "18:53:35",
+      "mtime": 1774551515,
+      "age": 376
+    }
+  ],
+  "pagination": {
+    "page": 1,
+    "per_page": 20,
+    "total_items": 460,
+    "total_pages": 23,
+    "has_next": true,
+    "has_prev": false,
+    "next_page": 2,
+    "prev_page": null
+  },
+  "filters": {
+    "date": null,
+    "date_from": "2026-03-25",
+    "date_to": "2026-03-26",
+    "stream": null
+  },
+  "sort": {
+    "by": "date",
+    "order": "desc"
+  }
+}
+```
+
+**Важно:** API автоматически исключает файлы моложе 2 минут (незавершённая запись).
+
+---
+
+### Скачать или воспроизвести запись
+
+**Запрос:**
+```
+GET /recordings/{rel_path}
+```
+
+**Пример:**
+```typescript
+// URL для воспроизведения в video.js
+const videoUrl = `https://api.solowaystudio.ru/recordings/mystream/2026-03-26_18-53-35.mp4`;
+
+// Скачать файл
+const downloadUrl = `${videoUrl}?download=1`;
+```
+
+**Пример воспроизведения:**
+```typescript
+// React компонент
+const VideoPlayer: React.FC<{ recording: Recording }> = ({ recording }) => {
+  const videoUrl = `https://api.solowaystudio.ru/recordings/${recording.rel_path}`;
+  
+  return (
+    <video controls width="100%">
+      <source src={videoUrl} type="video/mp4" />
+      Ваш браузер не поддерживает видео
+    </video>
+  );
+};
+```
+
+---
+
 ## React Service Пример
 
 ```typescript

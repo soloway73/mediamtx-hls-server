@@ -24,3 +24,31 @@ services:
       - no-new-privileges:true
     tmpfs:
       - /tmp
+
+  # API для получения списка записей с фильтрацией незавершённых файлов
+  recordings-api:
+    image: python:3.11-slim
+    container_name: recordings-api
+    restart: unless-stopped
+    user: "1000:1001"  # ilyas:videostorage
+    environment:
+      - TZ=Europe/Samara
+      - RECORDINGS_DIR=/recordings
+      - MIN_AGE_SECONDS=120
+      - API_PORT=8083
+    volumes:
+      - ./recordings-api.py:/app/recordings-api.py:ro
+      - /mnt/video_storage/recordings:/recordings:ro
+    working_dir: /app
+    command: python recordings-api.py
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp
+    ports:
+      - "8083:8083"
