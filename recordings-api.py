@@ -41,8 +41,42 @@ class RecordingsHandler(BaseHTTPRequestHandler):
     def do_GET(self):
         """Возвращает список записей в формате JSON с пагинацией"""
         parsed_path = urlparse(self.path)
+        path = parsed_path.path
         query_params = parse_qs(parsed_path.query)
 
+        # Endpoint: /api/recordings/streams или /streams - получить список потоков
+        if path == '/api/recordings/streams' or path == '/api/recordings/streams/' or path == '/streams' or path == '/streams/':
+            self.handle_streams()
+            return
+
+        # Endpoint: /api/recordings - список записей с пагинацией
+        self.handle_recordings(query_params)
+
+    def handle_streams(self):
+        """Возвращает список уникальных потоков (имен директорий)"""
+        recordings_path = Path(RECORDINGS_DIR)
+        streams = []
+
+        if recordings_path.exists():
+            # Получаем все поддиректории первого уровня
+            for item in recordings_path.iterdir():
+                if item.is_dir():
+                    streams.append(item.name)
+
+        # Сортируем по имени
+        streams.sort()
+
+        response_data = {'streams': streams}
+
+        self.send_response(200)
+        self.send_header('Content-Type', 'application/json')
+        self.send_header('Access-Control-Allow-Origin', '*')
+        self.send_header('Content-Length', len(json.dumps(response_data)))
+        self.end_headers()
+        self.wfile.write(json.dumps(response_data).encode('utf-8'))
+
+    def handle_recordings(self, query_params):
+        """Возвращает список записей с пагинацией и фильтрацией"""
         # Получаем параметры пагинации
         try:
             page = int(query_params.get('page', [DEFAULT_PAGE])[0])
