@@ -61,6 +61,8 @@ class RecordingsHandler(BaseHTTPRequestHandler):
 
         # Получаем параметры фильтрации
         filter_date = query_params.get('date', [None])[0]  # YYYY-MM-DD
+        filter_date_from = query_params.get('date_from', [None])[0]  # YYYY-MM-DD
+        filter_date_to = query_params.get('date_to', [None])[0]  # YYYY-MM-DD
         filter_stream = query_params.get('stream', [None])[0]  # mystream, mystream2, etc.
 
         current_time = time.time()
@@ -95,8 +97,14 @@ class RecordingsHandler(BaseHTTPRequestHandler):
                         except:
                             pass
 
-                        # Фильтр по дате
+                        # Фильтр по дате (конкретный день)
                         if filter_date and date_str != filter_date:
+                            continue
+
+                        # Фильтр по диапазону дат
+                        if filter_date_from and date_str < filter_date_from:
+                            continue
+                        if filter_date_to and date_str > filter_date_to:
                             continue
 
                         # Фильтр по потоку
@@ -149,6 +157,8 @@ class RecordingsHandler(BaseHTTPRequestHandler):
             },
             'filters': {
                 'date': filter_date,
+                'date_from': filter_date_from,
+                'date_to': filter_date_to,
                 'stream': filter_stream
             },
             'sort': {
